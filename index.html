@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>Any File, Camera & PDF Compressor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5c677d;
+      --border: #d9e1ec;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 920px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 1.15rem;
+    }
+
+    .sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: #fafcff;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: #eff6ff;
+    }
+
+    .dropzone input { display: none; }
+
+    .camera-panel {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+
+    .camera-panel[hidden] { display: none; }
+
+    .camera-video {
+      width: 100%;
+      max-height: 380px;
+      border-radius: 8px;
+      background: #0f172a;
+      display: block;
+      object-fit: contain;
+    }
+
+    .camera-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    select, input[type="text"], input[type="number"], input[type="range"] {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: #fff;
+    }
+
+    input[type="range"] {
+      padding: 6px 0;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #e9eef5;
+      color: var(--text);
+    }
+
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .thumb {
+      width: 100%;
+      height: 150px;
+      object-fit: contain;
+      background: #f1f5f9;
+      padding: 6px;
+    }
+
+    .badge-box {
+      width: 100%;
+      height: 150px;
+      background: #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .ext-pill {
+      background: #1e293b;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    .kind-note {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .meta {
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-actions {
+      display: flex;
+      border-top: 1px solid var(--border);
+    }
+
+    .item-actions button {
+      flex: 1;
+      border-radius: 0;
+      padding: 7px 0;
+      font-size: 0.82rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .item-actions button:hover { background: #f8fafc; }
+    .item-actions .remove { color: var(--danger); }
+
+    .status {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    hr.divider {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 28px 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Any File & Camera to PDF Maker</h1>
+    <p class="sub">Pick any files, capture multiple shots from your camera, reorder pages, and export locally.</p>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" multiple />
+      <strong>Click to select any files</strong> or drag and drop them here
+    </div>
+
+    <div class="actions">
+      <button class="btn-secondary" id="openCameraBtn" type="button">Open camera</button>
+    </div>
+
+    <section class="camera-panel" id="cameraPanel" hidden>
+      <video class="camera-video" id="cameraVideo" autoplay playsinline muted></video>
+      <div class="camera-bar">
+        <button class="btn-primary" id="captureBtn" type="button">Capture photo</button>
+        <button class="btn-secondary" id="switchCameraBtn" type="button">Switch camera</button>
+        <button class="btn-secondary" id="closeCameraBtn" type="button">Done</button>
+        <span class="status" id="cameraStatus" style="margin-top: 0;"></span>
+      </div>
+    </section>
+
+    <div class="controls">
+      <label>
+        File name
+        <input type="text" id="filename" value="combined.pdf" />
+      </label>
+      <label>
+        Page size
+        <select id="pageSize">
+          <option value="a4">A4</option>
+          <option value="letter">Letter</option>
+          <option value="fit">Match image size</option>
+        </select>
+      </label>
+      <label>
+        Orientation
+        <select id="orientation">
+          <option value="auto">Auto (per item)</option>
+          <option value="p">Portrait</option>
+          <option value="l">Landscape</option>
+        </select>
+      </label>
+      <label>
+        Margin (mm)
+        <input type="number" id="margin" value="10" min="0" max="50" />
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="generateBtn" disabled>Create PDF</button>
+      <button class="btn-secondary" id="clearBtn" disabled>Clear all</button>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="grid" id="previewGrid"></div>
+
+    <hr class="divider" />
+
+    <section>
+      <h2>PDF Compressor</h2>
+      <p class="sub">Renders each page to JPEG and rebuilds the PDF. Best for scans/photos; selectable text becomes rasterized.</p>
+
+      <div class="controls" style="margin-top: 0;">
+        <label>
+          Select PDF
+          <input type="file" id="compressInput" accept="application/pdf,.pdf" />
+        </label>
+        <label>
+          Render scale (<span id="scaleVal">1.2</span>x)
+          <input type="range" id="compressScale" min="0.6" max="2.0" step="0.1" value="1.2" />
+        </label>
+        <label>
+          JPEG quality (<span id="qualityVal">0.60</span>)
+          <input type="range" id="compressQuality" min="0.2" max="0.95" step="0.05" value="0.6" />
+        </label>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" id="compressBtn" disabled>Compress PDF</button>
+      </div>
+      <div class="status" id="compressStatus"></div>
+    </section>
+  </main>
+
+  <script>
+    const { jsPDF } = window.jspdf;
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewGrid = document.getElementById("previewGrid");
+    const generateBtn = document.getElementById("generateBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusEl = document.getElementById("status");
+
+    const openCameraBtn = document.getElementById("openCameraBtn");
+    const cameraPanel = document.getElementById("cameraPanel");
+    const cameraVideo = document.getElementById("cameraVideo");
+    const captureBtn = document.getElementById("captureBtn");
+    const switchCameraBtn = document.getElementById("switchCameraBtn");
+    const closeCameraBtn = document.getElementById("closeCameraBtn");
+    const cameraStatus = document.getElementById("cameraStatus");
+
+    const compressInput = document.getElementById("compressInput");
+    const compressScale = document.getElementById("compressScale");
+    const compressQuality = document.getElementById("compressQuality");
+    const scaleVal = document.getElementById("scaleVal");
+    const qualityVal = document.getElementById("qualityVal");
+    const compressBtn = document.getElementById("compressBtn");
+    const compressStatus = document.getElementById("compressStatus");
+
+    const RAW_EXTS = new Set(["cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "pef", "srw", "raf"]);
+    const TEXT_EXTS = new Set([
+      "txt", "md", "markdown", "csv", "tsv", "json", "xml", "html", "htm",
+      "css", "js", "mjs", "ts", "jsx", "tsx", "py", "java", "c", "cpp", "h",
+      "cs", "go", "rs", "php", "rb", "sh", "bat", "ps1", "sql", "yaml", "yml",
+      "toml", "ini", "cfg", "conf", "log", "svg"
+    ]);
+
+    let items = [];
+    let cameraStream = null;
+    let facingMode = "environment";
+    let shotCount = 0;
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => addFiles(e.target.files));
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      addFiles(e.dataTransfer.files);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      items.forEach((item) => {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      });
+      items = [];
+      fileInput.value = "";
+      render();
+    });
+
+    generateBtn.addEventListener("click", buildPdf);
+
+    openCameraBtn.addEventListener("click", startCamera);
+    switchCameraBtn.addEventListener("click", async () => {
+      facingMode = facingMode === "environment" ? "user" : "environment";
+      await startCamera();
+    });
+    closeCameraBtn.addEventListener("click", stopCamera);
+    captureBtn.addEventListener("click", capturePhoto);
+    window.addEventListener("beforeunload", stopCamera);
+
+    compressScale.addEventListener("input", () => {
+      scaleVal.textContent = Number(compressScale.value).toFixed(1);
+    });
+    compressQuality.addEventListener("input", () => {
+      qualityVal.textContent = Number(compressQuality.value).toFixed(2);
+    });
+    compressInput.addEventListener("change", () => {
+      const file = compressInput.files[0];
+      compressBtn.disabled = !file;
+      compressStatus.textContent = file ? `Selected ${file.name} (${formatBytes(file.size)}).` : "";
+    });
+    compressBtn.addEventListener("click", compressPdf);
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = "Camera API requires HTTPS or localhost.";
+        return;
+      }
+      stopCameraStreamOnly();
+      cameraPanel.hidden = false;
+      cameraStatus.textContent = "Starting camera...";
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        cameraVideo.srcObject = cameraStream;
+        await cameraVideo.play();
+        cameraStatus.textContent = "Ready. Capture as many shots as needed.";
+      } catch (err) {
+        cameraStatus.textContent = err.message || "Could not access camera.";
+      }
+    }
+
+    function stopCameraStreamOnly() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      cameraVideo.srcObject = null;
+    }
+
+    function stopCamera() {
+      stopCameraStreamOnly();
+      cameraPanel.hidden = true;
+      cameraStatus.textContent = "";
+    }
+
+    function capturePhoto() {
+      if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+        cameraStatus.textContent = "Camera frame not ready yet.";
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = cameraVideo.videoWidth;
+      canvas.height = cameraVideo.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(cameraVideo, 0, 0);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return;
+          shotCount += 1;
+          const name = `capture-${String(shotCount).padStart(2, "0")}.jpg`;
+          const file = new File([blob], name, { type: "image/jpeg", lastModified: Date.now() });
+          items.push({
+            id: crypto.randomUUID(),
+            file,
+            kind: "image",
+            ext: "jpg",
+            previewUrl: URL.createObjectURL(blob),
+            extractedBlob: null
+          });
+          cameraStatus.textContent = `Added ${name} (${items.length} total).`;
+          render();
+        },
+        "image/jpeg",
+        0.92
+      );
+    }
+
+    function getExt(name) {
+      const i = name.lastIndexOf(".");
+      return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      const units = ["KB", "MB", "GB"];
+      let v = bytes / 1024;
+      let idx = 0;
+      while (v >= 1024 && idx < units.length - 1) {
+        v /= 1024;
+        idx++;
+      }
+      return `${v.toFixed(1)} ${units[idx]}`;
+    }
+
+    function classifyFile(file) {
+      const ext = getExt(file.name);
+      if (RAW_EXTS.has(ext)) return "raw";
+      if (file.type.startsWith("image/")) return "image";
+      if (file.type.startsWith("text/") || TEXT_EXTS.has(ext)) return "text";
+      return "binary";
+    }
+
+    async function extractEmbeddedJpeg(file) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let best = null;
+      let i = 0;
+
+      while (i < bytes.length - 4) {
+        if (bytes[i] === 0xff && bytes[i + 1] === 0xd8 && bytes[i + 2] === 0xff) {
+          let j = i + 3;
+          let foundEnd = -1;
+          while (j < bytes.length - 1) {
+            if (bytes[j] === 0xff && bytes[j + 1] === 0xd9) {
+              foundEnd = j + 2;
+              break;
+            }
+            j++;
+          }
+          if (foundEnd > i) {
+            const len = foundEnd - i;
+            if (len > 15000 && (!best || len > best.length)) {
+              best = bytes.subarray(i, foundEnd);
+            }
+            i = foundEnd;
+            continue;
+          }
+        }
+        i++;
+      }
+
+      if (!best) return null;
+      return new Blob([best], { type: "image/jpeg" });
+    }
+
+    async function addFiles(fileList) {
+      for (const file of Array.from(fileList)) {
+        const kind = classifyFile(file);
+        let previewUrl = null;
+        let extractedBlob = null;
+
+        if (kind === "image") {
+          previewUrl = URL.createObjectURL(file);
+        } else if (kind === "raw") {
+          try {
+            extractedBlob = await extractEmbeddedJpeg(file);
+            if (extractedBlob) {
+              previewUrl = URL.createObjectURL(extractedBlob);
+            }
+          } catch (_) {
+            extractedBlob = null;
+          }
+        }
+
+        items.push({
+          id: crypto.randomUUID(),
+          file,
+          kind,
+          ext: getExt(file.name) || "FILE",
+          previewUrl,
+          extractedBlob
+        });
+      }
+      fileInput.value = "";
+      render();
+    }
+
+    function moveItem(index, delta) {
+      const next = index + delta;
+      if (next < 0 || next >= items.length) return;
+      [items[index], items[next]] = [items[next], items[index]];
+      render();
+    }
+
+    function removeItem(index) {
+      if (items[index].previewUrl) URL.revokeObjectURL(items[index].previewUrl);
+      items.splice(index, 1);
+      render();
+    }
+
+    function render() {
+      previewGrid.innerHTML = "";
+      generateBtn.disabled = items.length === 0;
+      clearBtn.disabled = items.length === 0;
+      statusEl.textContent = items.length ? `${items.length} file(s) ready.` : "";
+
+      items.forEach((item, idx) => {
+        const card = document.createElement("div");
+        card.className = "item";
+
+        if (item.previewUrl) {
+          const img = document.createElement("img");
+          img.className = "thumb";
+          img.src = item.previewUrl;
+          img.alt = item.file.name;
+          card.appendChild(img);
+        } else {
+          const box = document.createElement("div");
+          box.className = "badge-box";
+
+          const pill = document.createElement("span");
+          pill.className = "ext-pill";
+          pill.textContent = `.${item.ext.toUpperCase()}`;
+
+          const note = document.createElement("span");
+          note.className = "kind-note";
+          note.textContent =
+            item.kind === "text"
+              ? `Text · ${formatBytes(item.file.size)}`
+              : `Metadata/hex · ${formatBytes(item.file.size)}`;
+
+          box.append(pill, note);
+          card.appendChild(box);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = `${idx + 1}. ${item.file.name}`;
+
+        const bar = document.createElement("div");
+        bar.className = "item-actions";
+
+        const leftBtn = document.createElement("button");
+        leftBtn.textContent = "←";
+        leftBtn.disabled = idx === 0;
+        leftBtn.onclick = () => moveItem(idx, -1);
+
+        const rightBtn = document.createElement("button");
+        rightBtn.textContent = "→";
+        rightBtn.disabled = idx === items.length - 1;
+        rightBtn.onclick = () => moveItem(idx, 1);
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Remove";
+        delBtn.className = "remove";
+        delBtn.onclick = () => removeItem(idx);
+
+        bar.append(leftBtn, rightBtn, delBtn);
+        card.append(meta, bar);
+        previewGrid.appendChild(card);
+      });
+    }
+
+    function normalizeBlobToJpeg(blob, label) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(blob);
+
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          URL.revokeObjectURL(url);
+          resolve({
+            dataUrl: canvas.toDataURL("image/jpeg", 0.92),
+            width: canvas.width,
+            height: canvas.height
+          });
+        };
+
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error(`Could not decode ${label}`));
+        };
+
+        img.src = url;
+      });
+    }
+
+    function addPage(doc, size, orient) {
+      if (!doc) {
+        return new jsPDF({ orientation: orient, unit: "mm", format: size });
+      }
+      doc.addPage(size, orient);
+      return doc;
+    }
+
+    function addImagePage(doc, imgData, pageSize, orientationMode, margin) {
+      const { dataUrl, width, height } = imgData;
+      if (pageSize === "fit") {
+        const pxToMm = 25.4 / 96;
+        const wMm = width * pxToMm;
+        const hMm = height * pxToMm;
+        const fitOrient = wMm > hMm ? "l" : "p";
+        doc = addPage(doc, [wMm, hMm], fitOrient);
+        doc.addImage(dataUrl, "JPEG", 0, 0, wMm, hMm);
+        return doc;
+      }
+
+      const orient =
+        orientationMode === "auto"
+          ? width > height ? "l" : "p"
+          : orientationMode;
+      doc = addPage(doc, pageSize, orient);
+
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const maxW = Math.max(1, pageW - margin * 2);
+      const maxH = Math.max(1, pageH - margin * 2);
+      const scale = Math.min(maxW / width, maxH / height);
+      const drawW = width * scale;
+      const drawH = height * scale;
+      const x = (pageW - drawW) / 2;
+      const y = (pageH - drawH) / 2;
+
+      doc.addImage(dataUrl, "JPEG", x, y, drawW, drawH);
+      return doc;
+    }
+
+    function addTextPages(doc, title, bodyText, pageSize, orientationMode, margin) {
+      const docFormat = pageSize === "fit" ? "a4" : pageSize;
+      const orient = orientationMode === "l" ? "l" : "p";
+      const safeMargin = Math.max(10, margin);
+
+      doc = addPage(doc, docFormat, orient);
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const usableW = Math.max(20, pageW - safeMargin * 2);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(title, safeMargin, safeMargin + 4);
+
+      doc.setFont("courier", "normal");
+      doc.setFontSize(9.5);
+
+      const cleanText = (bodyText || "(empty file)").replace(/\r\n/g, "\n");
+      const lines = doc.splitTextToSize(cleanText, usableW);
+      const lineH = 4.5;
+      let y = safeMargin + 12;
+
+      for (const line of lines) {
+        if (y > pageH - safeMargin) {
+          doc.addPage(docFormat, orient);
+          y = safeMargin + 4;
+        }
+        doc.text(line, safeMargin, y);
+        y += lineH;
+      }
+      return doc;
+    }
+
+    async function buildBinarySummary(file) {
+      const slice = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+      const rows = [];
+      for (let offset = 0; offset < slice.length; offset += 16) {
+        const chunk = slice.subarray(offset, offset + 16);
+        const hex = Array.from(chunk, (b) => b.toString(16).padStart(2, "0")).join(" ");
+        const ascii = Array.from(chunk, (b) => (b >= 32 && b <= 126 ? String.fromCharCode(b) : ".")).join("");
+        rows.push(`${offset.toString(16).padStart(4, "0")}  ${hex.padEnd(47, " ")}  ${ascii}`);
+      }
+      return [
+        `Type: ${file.type || "unknown"}`,
+        `Size: ${formatBytes(file.size)} (${file.size.toLocaleString()} bytes)`,
+        `Modified: ${new Date(file.lastModified).toISOString()}`,
+        "",
+        "Browser cannot natively render this binary format.",
+        "First 512 bytes (hex / ASCII):",
+        "",
+        ...rows
+      ].join("\n");
+    }
+
+    async function buildPdf() {
+      if (!items.length) return;
+      generateBtn.disabled = true;
+      statusEl.textContent = "Building PDF...";
+
+      try {
+        const pageSize = document.getElementById("pageSize").value;
+        const orientationMode = document.getElementById("orientation").value;
+        const margin = Math.max(0, Number(document.getElementById("margin").value) || 0);
+        let rawName = document.getElementById("filename").value.trim() || "combined.pdf";
+        if (!rawName.toLowerCase().endsWith(".pdf")) rawName += ".pdf";
+
+        let doc = null;
+
+        for (const item of items) {
+          if (item.kind === "image") {
+            try {
+              const imgData = await normalizeBlobToJpeg(item.file, item.file.name);
+              doc = addImagePage(doc, imgData, pageSize, orientationMode, margin);
+              continue;
+            } catch (_) {}
+          }
+
+          if (item.kind === "raw" && item.extractedBlob) {
+            try {
+              const imgData = await normalizeBlobToJpeg(item.extractedBlob, item.file.name);
+              doc = addImagePage(doc, imgData, pageSize, orientationMode, margin);
+              continue;
+            } catch (_) {}
+          }
+
+          if (item.kind === "text") {
+            const text = await item.file.text();
+            doc = addTextPages(doc, item.file.name, text, pageSize, orientationMode, margin);
+            continue;
+          }
+
+          const summary = await buildBinarySummary(item.file);
+          doc = addTextPages(doc, item.file.name, summary, pageSize, orientationMode, margin);
+        }
+
+        doc.save(rawName);
+        const totalPages = doc.getNumberOfPages();
+        statusEl.textContent = `Saved ${rawName} (${totalPages} page(s) from ${items.length} file(s)).`;
+      } catch (err) {
+        statusEl.textContent = err.message || "Failed to generate PDF.";
+      } finally {
+        generateBtn.disabled = items.length === 0;
+      }
+    }
+
+    async function compressPdf() {
+      const file = compressInput.files[0];
+      if (!file) return;
+      if (!window.pdfjsLib) {
+        compressStatus.textContent = "pdf.js failed to load.";
+        return;
+      }
+
+      compressBtn.disabled = true;
+      const scale = Number(compressScale.value) || 1.2;
+      const quality = Number(compressQuality.value) || 0.6;
+
+      try {
+        const bytes = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+        let outDoc = null;
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          compressStatus.textContent = `Compressing page ${pageNum} of ${pdf.numPages}...`;
+          const page = await pdf.getPage(pageNum);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const renderViewport = page.getViewport({ scale });
+
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(renderViewport.width));
+          canvas.height = Math.max(1, Math.round(renderViewport.height));
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+
+          // PDF points are 1/72 in -> mm
+          const wMm = (baseViewport.width * 25.4) / 72;
+          const hMm = (baseViewport.height * 25.4) / 72;
+          const orient = wMm > hMm ? "l" : "p";
+
+          if (!outDoc) {
+            outDoc = new jsPDF({ orientation: orient, unit: "mm", format: [wMm, hMm], compress: true });
+          } else {
+            outDoc.addPage([wMm, hMm], orient);
+          }
+          outDoc.addImage(dataUrl, "JPEG", 0, 0, wMm, hMm, undefined, "FAST");
+        }
+
+        const outBlob = outDoc.output("blob");
+        const outName = file.name.replace(/\.pdf$/i, "") + "-compressed.pdf";
+        const url = URL.createObjectURL(outBlob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = outName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        const delta = Math.round((1 - outBlob.size / file.size) * 100);
+        const diffLabel = delta >= 0 ? `${delta}% smaller` : `${Math.abs(delta)}% larger`;
+        compressStatus.textContent =
+          `Saved ${outName}: ${formatBytes(file.size)} → ${formatBytes(outBlob.size)} (${diffLabel}).`;
+      } catch (err) {
+        compressStatus.textContent = err.message || "Failed to compress PDF.";
+      } finally {
+        compressBtn.disabled = !compressInput.files[0];
+      }
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
